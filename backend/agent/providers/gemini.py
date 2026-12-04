@@ -213,6 +213,7 @@ class GeminiParseState:
     tool_calls: List[ToolCall] = field(default_factory=list)
     model_parts: List[types.Part] = field(default_factory=list)
     model_role: str = "model"
+    truncated: bool = False
 
 
 def _extract_usage(chunk: types.GenerateContentResponse) -> TokenUsage | None:
@@ -249,7 +250,12 @@ async def _parse_chunk(
     if not chunk.candidates:
         return
 
-    candidate_content = chunk.candidates[0].content
+    candidate = chunk.candidates[0]
+    finish_reason = getattr(candidate, "finish_reason", None)
+    if getattr(finish_reason, "name", finish_reason) == "MAX_TOKENS":
+        state.truncated = True
+
+    candidate_content = candidate.content
     if not candidate_content or not candidate_content.parts:
         return
 
@@ -375,6 +381,7 @@ class GeminiProviderSession(ProviderSession):
             assistant_text=state.assistant_text,
             tool_calls=state.tool_calls,
             assistant_turn=assistant_turn,
+            truncated=state.truncated,
         )
 
     def total_cost_usd(self) -> Optional[float]:

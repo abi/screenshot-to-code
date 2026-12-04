@@ -26,6 +26,9 @@ class ProviderTurn:
     tool_calls: list[ToolCall]
     # Provider-native assistant turn object required to continue the conversation.
     assistant_turn: Any = None
+    # True when the provider stopped because it reached the output token cap, so
+    # the text and tool arguments in this turn are incomplete.
+    truncated: bool = False
 
 
 @dataclass
