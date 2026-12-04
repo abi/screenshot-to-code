@@ -48,6 +48,23 @@ class BudgetExceededError(Exception):
         )
 
 
+class OutputLimitError(Exception):
+    """Raised when a turn stopped at the provider's output token cap.
+
+    A cut-off turn is not a finished one. Anthropic returns partial tool JSON
+    as valid arguments, OpenAI drops the usage for an incomplete response, and
+    Gemini returns the cut-off text as the final answer, so each provider would
+    otherwise hand back half a page as success. Nothing from such a turn is
+    executed or saved.
+    """
+
+    def __init__(self) -> None:
+        super().__init__(
+            "Generation stopped: the model's reply was cut off before it "
+            "finished. Try again, or pick a different model."
+        )
+
+
 class AgentEngine:
     def __init__(
         self,
@@ -260,6 +277,11 @@ class AgentEngine:
                     )
 
             turn = await session.stream_turn(on_event)
+
+            # A cut-off turn must not be executed or finalized: the tool
+            # arguments are partial and the text stops mid-page.
+            if turn.truncated:
+                raise OutputLimitError()
 
             if not turn.tool_calls:
                 return await self._finalize_response(turn.assistant_text)

@@ -204,6 +204,7 @@ class OpenAIResponsesParseState:
     saw_reasoning_summary_text_delta: bool = False
     last_emitted_reasoning_summary_part: str = ""
     turn_usage: TokenUsage | None = None
+    truncated: bool = False
 
 
 def _extract_openai_usage(response: Any) -> TokenUsage:
@@ -241,12 +242,17 @@ async def parse_event(
         "response.created",
         "response.completed",
         "response.done",
+        "response.incomplete",
         "response.output_item.done",
     ):
-        if event_type == "response.completed":
+        if event_type in ("response.completed", "response.incomplete"):
             response = _get_event_attr(event, "response")
             if response:
+                # An incomplete response never emits response.completed, so
+                # counting usage here is the only chance to see the cost of
+                # the most expensive turn.
                 state.turn_usage = _extract_openai_usage(response)
+                state.truncated = event_type == "response.incomplete"
         if event_type == "response.output_item.done":
             output_index = _get_event_attr(event, "output_index")
             item = _get_event_attr(event, "item")
@@ -474,6 +480,7 @@ def _build_provider_turn(state: OpenAIResponsesParseState) -> ProviderTurn:
         assistant_text=state.assistant_text,
         tool_calls=tool_calls,
         assistant_turn=assistant_turn,
+        truncated=state.truncated,
     )
 
 

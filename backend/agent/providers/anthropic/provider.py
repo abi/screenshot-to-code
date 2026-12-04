@@ -415,6 +415,7 @@ class AnthropicProviderSession(ProviderSession):
             assistant_text=state.assistant_text,
             tool_calls=tool_calls,
             assistant_turn=final_message,
+            truncated=getattr(final_message, "stop_reason", None) == "max_tokens",
         )
 
     def total_cost_usd(self) -> Optional[float]:
